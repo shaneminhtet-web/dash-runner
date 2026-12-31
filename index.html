@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dash Runner</title>
+  <!-- Load Google Font for crisp arcade typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Reset and base styling */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+      touch-action: manipulation;
+    }
+
+    /* Full-screen centered game wrapper */
+    .game-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, #1e1b4b 0%, #312e81 50%, #0f172a 100%);
+    }
+
+    /* Responsive canvas container */
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    /* HUD: Score and High Score */
+    .hud {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .score-pill {
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 18px;
+      padding: 8px 16px;
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+      min-width: 105px;
+    }
+
+    .score-pill.high {
+      align-items: flex-end;
+      border-color: rgba(250, 204, 21, 0.45);
+    }
+
+    .score-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .score-value {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: #f8fafc;
+    }
+
+    .score-pill.high .score-value {
+      color: #fde047;
+    }
+
+    /* Overlays (Start & Game Over) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      z-index: 20;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 360px;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 28px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(255, 255, 255, 0.25);
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popIn {
+      from {
+        transform: scale(0.88);
+        opacity: 0;
+      }
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    .title {
+      font-size: 36px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #ec4899, #8b5cf6, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 15px;
+      color: #475569;
+      margin-bottom: 22px;
+      line-height: 1.45;
+    }
+
+    .stats-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .stat-box {
+      flex: 1;
+      background: #f1f5f9;
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .stat-box .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .stat-box .val {
+      font-size: 26px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+
+    .stat-box.best .val {
+      color: #d97706;
+    }
+
+    /* Arcade-style button */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 15px 24px;
+      font-family: inherit;
+      font-size: 19px;
+      font-weight: 700;
+      color: #ffffff;
+      background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+      border: none;
+      border-radius: 18px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #9f1239, 0 12px 24px rgba(225, 29, 72, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #9f1239, 0 4px 12px rgba(225, 29, 72, 0.35);
+    }
+
+    .hint-badge {
+      display: inline-block;
+      margin-top: 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+      background: #e2e8f0;
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    /* New high score badge */
+    .new-best-tag {
+      display: inline-block;
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      color: #451a03;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .hidden-el {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrapper">
+    <div class="canvas-container" id="gameContainer">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Live Score HUD -->
+      <div class="hud">
+        <div class="score-pill">
+          <span class="score-label">Score</span>
+          <span class="score-value" id="scoreDisplay">0</span>
+        </div>
+        <div class="score-pill high">
+          <span class="score-label">Best</span>
+          <span class="score-value" id="highScoreDisplay">0</span>
+        </div>
+      </div>
+
+      <!-- Start Screen Overlay -->
+      <div class="overlay" id="startOverlay">
+        <div class="card">
+          <h1 class="title">Dash Runner</h1>
+          <p class="subtitle">Jump over obstacles, chain double-jumps, and beat your high score!</p>
+          <button class="btn" id="startBtn">▶ Play Game</button>
+          <div class="hint-badge">Tap / Click / Space / ↑ / W to Jump (x2)</div>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div class="overlay hidden" id="gameOverOverlay">
+        <div class="card">
+          <div class="new-best-tag hidden-el" id="newBestTag">★ New High Score!</div>
+          <h2 class="title">Game Over</h2>
+          <div class="stats-row">
+            <div class="stat-box">
+              <div class="label">Score</div>
+              <div class="val" id="finalScore">0</div>
+            </div>
+            <div class="stat-box best">
+              <div class="label">Best</div>
+              <div class="val" id="finalBest">0</div>
+            </div>
+          </div>
+          <button class="btn" id="restartBtn">↻ Play Again</button>
+          <div class="hint-badge">Tap Space or Play Again</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================
+     * TELEGRAM INTEGRATION HELPER (Mini App / HTML5 Games)
+     * ============================================================
+     * If you host this file on HTTPS for Telegram:
+     * 1) For a Telegram Mini App (Web App), load telegram-web-app.js
+     *    in <head> and read `window.Telegram?.WebApp`.
+     * 2) For Telegram Games (`sendGame`), your bot server should
+     *    receive the score from your client (secured with initData
+     *    or a signed token) and call Telegram Bot API `setGameScore`:
+     *    POST https://api.telegram.org/bot<BOT_TOKEN>/setGameScore
+     *    { user_id, score, inline_message_id (or chat_id + message_id) }
+     */
+    function submitScoreToTelegram(finalScoreValue) {
+      try {
+        // Optional Mini App ready/haptic feedback if running inside Telegram
+        if (window.Telegram && window.Telegram.WebApp) {
+          const tg = window.Telegram.WebApp;
+          tg.HapticFeedback?.notificationOccurred?.('error');
+          // Example: send data back to your bot when appropriate
+          // tg.sendData(JSON.stringify({ action: 'game_over', score: finalScoreValue }));
+        }
+
+        // Example: call your own backend endpoint which securely calls Telegram's setGameScore
+        /*
+        fetch('https://your-backend.example.com/api/telegram/score', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            score: finalScoreValue,
+            query: window.location.search // or Telegram WebApp initData
+          })
+        });
+        */
+        console.debug('[Telegram Stub] Ready to submit score:', finalScoreValue);
+      } catch (err) {
+        console.warn('Telegram integration unavailable:', err);
+      }
+    }
+
+    // Optional: initialize Telegram Mini App viewport if present
+    try {
+      if (window.Telegram && window.Telegram.WebApp) {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+      }
+    } catch (e) {
+      // Ignore outside Telegram
+    }
+
+    /**
+     * ============================================================
+     * DASH RUNNER - GAME ENGINE
+     * ============================================================
+     */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('gameContainer');
+
+    // UI Elements
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const highScoreDisplay = document.getElementById('highScoreDisplay');
+    const startOverlay = document.getElementById('startOverlay');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalBestEl = document.getElementById('finalBest');
+    const newBestTag = document.getElementById('newBestTag');
+
+    // LocalStorage key for high score
+    const HIGH_SCORE_KEY = 'dash_runner_high_score_v1';
+
+    // Game State
+    const STATE = {
+      START: 'start',
+      PLAYING: 'playing',
+      GAMEOVER: 'gameover'
+    };
+
+    let gameState = STATE.START;
+    let width = 800;
+    let height = 500;
+    let groundY = 400;
+    let lastTime = 0;
+    let score = 0;
+    let highScore = 0;
+    let gameSpeed = 340;
+    let baseSpeed = 340;
+    let maxSpeed = 760;
+    let spawnTimer = 0;
+    let nextSpawnDelay = 1.25;
+    let groundOffset = 0;
+    let shakeTime = 0;
+    let shakeIntensity = 0;
+    let animFrameId = null;
+
+    // Load saved high score safely
+    try {
+      const saved = parseInt(localStorage.getItem(HIGH_SCORE_KEY), 10);
+      if (!isNaN(saved) && saved > 0) {
+        highScore = saved;
+      }
+    } catch (e) {
+      highScore = 0;
+    }
+    highScoreDisplay.textContent = highScore;
+
+    // Player object
+    const player = {
+      x: 110,
+      y: 0,
+      w: 44,
+      h: 48,
+      vy: 0,
+      gravity: 1950,
+      jumpForce: -690,
+      doubleJumpForce: -610,
+      jumpsRemaining: 2,
+      grounded: true,
+      runCycle: 0,
+      rotation: 0,
+      squashX: 1,
+      squashY: 1,
+      colorBody: '#ff4d6d',
+      colorAccent: '#ffd166'
+    };
+
+    // World entities
+    let obstacles = [];
+    let particles = [];
+    let clouds = [];
+    let hillsFar = [];
+    let hillsNear = [];
+    let scorePopups = [];
+
+    /**
+     * Resize canvas to fit its container cleanly with DPR scaling.
+     */
+    function resizeCanvas() {
+      const rect = container.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = Math.max(320, rect.width);
+      height = Math.max(320, rect.height);
+
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Position ground proportionally for both mobile portrait and desktop landscape
+      groundY = Math.round(height * (height < 520 ? 0.78 : 0.8));
+      player.x = Math.round(Math.min(140, Math.max(58, width * 0.16)));
+
+      if (player.grounded || player.y + player.h > groundY) {
+        player.y = groundY - player.h;
+        player.vy = 0;
+        player.grounded = true;
+      }
+
+      if (clouds.length === 0) {
+        initScenery();
+      }
+    }
+
+    /**
+     * Initialize parallax clouds and rolling hills.
+     */
+    function initScenery() {
+      clouds = [];
+      for (let i = 0; i < 6; i++) {
+        clouds.push({
+          x: Math.random() * width,
+          y: 40 + Math.random() * (groundY * 0.38),
+          scale: 0.65 + Math.random() * 0.8,
+          speed: 18 + Math.random() * 24,
+          alpha: 0.65 + Math.random() * 0.25
+        });
+      }
+
+      hillsFar = [];
+      for (let i = 0; i < 5; i++) {
+        hillsFar.push({
+          x: i * 280,
+          w: 320 + Math.random() * 140,
+          h: 95 + Math.random() * 65
+        });
+      }
+
+      hillsNear = [];
+      for (let i = 0; i < 6; i++) {
+        hillsNear.push({
+          x: i * 240,
+          w: 240 + Math.random() * 110,
+          h: 55 + Math.random() * 45
+        });
+      }
+    }
+
+    /**
+     * Spawn particle burst effect for jumps, landings, and collisions.
+     */
+    function spawnParticles(x, y, count, colorPalette, speedMin, speedMax, sizeMin, sizeMax, gravityVal) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = speedMin + Math.random() * (speedMax - speedMin);
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 40,
+          size: sizeMin + Math.random() * (sizeMax - sizeMin),
+          color: colorPalette[Math.floor(Math.random() * colorPalette.length)],
+          life: 1,
+          decay: 1.5 + Math.random() * 1.4,
+          gravity: gravityVal
+        });
+      }
+    }
+
+    /**
+     * Reset all variables and start a fresh run.
+     */
+    function startGame() {
+      gameState = STATE.PLAYING;
+      score = 0;
+      gameSpeed = baseSpeed;
+      spawnTimer = 0;
+      nextSpawnDelay = 1.0;
+      obstacles = [];
+      particles = [];
+      scorePopups = [];
+      shakeTime = 0;
+
+      player.y = groundY - player.h;
+      player.vy = 0;
+      player.grounded = true;
+      player.jumpsRemaining = 2;
+      player.rotation = 0;
+      player.squashX = 1;
+      player.squashY = 1;
+
+      scoreDisplay.textContent = '0';
+      startOverlay.classList.add('hidden');
+      gameOverOverlay.classList.add('hidden');
+      newBestTag.classList.add('hidden-el');
+
+      lastTime = performance.now();
+    }
+
+    /**
+     * Trigger player jump or double jump.
+     */
+    function handleJump() {
+      if (gameState !== STATE.PLAYING) return;
+
+      if (player.grounded) {
+        player.vy = player.jumpForce;
+        player.grounded = false;
+        player.jumpsRemaining = 1;
+        player.squashX = 0.78;
+        player.squashY = 1.24;
+        spawnParticles(
+          player.x + player.w * 0.5,
+          groundY - 4,
+          10,
+          ['#ffffff', '#fde68a', '#bae6fd'],
+          40, 150, 3, 7, 350
+        );
+      } else if (player.jumpsRemaining > 0) {
+        player.vy = player.doubleJumpForce;
+        player.jumpsRemaining = 0;
+        player.rotation = 0;
+        player.squashX = 0.82;
+        player.squashY = 1.22;
+        spawnParticles(
+          player.x + player.w * 0.5,
+          player.y + player.h,
+          14,
+          ['#fde047', '#f472b6', '#ffffff'],
+          60, 190, 4, 8, 120
+        );
+      }
+    }
+
+    /**
+     * Handle end of run, update localStorage, and notify Telegram stub.
+     */
+    function triggerGameOver() {
+      gameState = STATE.GAMEOVER;
+      shakeTime = 0.32;
+      shakeIntensity = 9;
+
+      spawnParticles(
+        player.x + player.w * 0.5,
+        player.y + player.h * 0.5,
+        28,
+        ['#ff4d6d', '#ffd166', '#ffffff', '#fb7185'],
+        80, 320, 4, 10, 620
+      );
+
+      const finalIntScore = Math.floor(score);
+      let isNewBest = false;
+
+      if (finalIntScore > highScore) {
+        highScore = finalIntScore;
+        isNewBest = true;
+        try {
+          localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+        } catch (e) {
+          // Ignore storage quota errors
+        }
+      }
+
+      highScoreDisplay.textContent = highScore;
+      finalScoreEl.textContent = finalIntScore;
+      finalBestEl.textContent = highScore;
+
+      if (isNewBest && finalIntScore > 0) {
+        newBestTag.classList.remove('hidden-el');
+      } else {
+        newBestTag.classList.add('hidden-el');
+      }
+
+      gameOverOverlay.classList.remove('hidden');
+      submitScoreToTelegram(finalIntScore);
+    }
+
+    /**
+     * Spawn an obstacle (tall cactus/block, wide crate, or floating drone).
+     */
+    function spawnObstacle() {
+      const roll = Math.random();
+      let obstacle;
+
+      if (score > 15 && roll < 0.28) {
+        // Floating drone (low enough to require jumping or double jumping nicely)
+        const flyHeight = Math.random() < 0.55 ? 58 : 108;
+        obstacle = {
+          type: 'drone',
+          x: width + 40,
+          y: groundY - flyHeight - 30,
+          w: 44,
+          h: 30,
+          passed: false,
+          bobPhase: Math.random() * Math.PI * 2
+        };
+      } else if (roll < 0.68) {
+        // Classic ground spike/crystal block
+        const h = 42 + Math.random() * 24;
+        const w = 28 + Math.random() * 14;
+        obstacle = {
+          type: 'crystal',
+          x: width + 40,
+          y: groundY - h,
+          w,
+          h,
+          passed: false
+        };
+      } else {
+        // Double / wide obstacle
+        const h = 38 + Math.random() * 18;
+        const w = 52;
+        obstacle = {
+          type: 'crate',
+          x: width + 40,
+          y: groundY - h,
+          w,
+          h,
+          passed: false
+        };
+      }
+
+      obstacles.push(obstacle);
+
+      // Compute next spawn interval scaled by current speed
+      const speedFactor = baseSpeed / gameSpeed;
+      nextSpawnDelay = Math.max(0.68, (1.05 + Math.random() * 0.72) * speedFactor);
+    }
+
+    /**
+     * Simple forgiving AABB collision check.
+     */
+    function checkCollision(a, b) {
+      const padX = 7;
+      const padY = 6;
+      return (
+        a.x + padX < b.x + b.w - 4 &&
+        a.x + a.w - padX > b.x + 4 &&
+        a.y + padY < b.y + b.h - 4 &&
+        a.y + a.h - padY > b.y + 4
+      );
+    }
+
+    /**
+     * Update game simulation each frame.
+     */
+    function update(dt) {
+      // Update screen shake timer
+      if (shakeTime > 0) {
+        shakeTime = Math.max(0, shakeTime - dt);
+      }
+
+      // Move clouds gently even on start/game-over screens
+      for (const c of clouds) {
+        c.x -= c.speed * (gameState === STATE.PLAYING ? 1.15 : 0.4) * dt;
+        if (c.x < -120) {
+          c.x = width + 100;
+          c.y = 40 + Math.random() * (groundY * 0.36);
+        }
+      }
+
+      // Update particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.vy += p.gravity * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= p.decay * dt;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+
+      // Update floating score popups
+      for (let i = scorePopups.length - 1; i >= 0; i--) {
+        const sp = scorePopups[i];
+        sp.y -= 55 * dt;
+        sp.life -= dt * 1.4;
+        if (sp.life <= 0) {
+          scorePopups.splice(i, 1);
+        }
+      }
+
+      if (gameState !== STATE.PLAYING) {
+        // Gentle idle bob on start screen
+        if (gameState === STATE.START) {
+          player.runCycle += dt * 7;
+        }
+        return;
+      }
+
+      // Increase score and speed over time
+      score += dt * 10;
+      gameSpeed = Math.min(maxSpeed, baseSpeed + score * 0.85);
+      scoreDisplay.textContent = Math.floor(score);
+
+      // Scroll parallax ground and hills
+      groundOffset = (groundOffset + gameSpeed * dt) % 48;
+
+      for (const h of hillsFar) {
+        h.x -= gameSpeed * 0.14 * dt;
+        if (h.x + h.w < -40) {
+          h.x = width + Math.random() * 80;
+        }
+      }
+
+      for (const h of hillsNear) {
+        h.x -= gameSpeed * 0.32 * dt;
+        if (h.x + h.w < -40) {
+          h.x = width + Math.random() * 60;
+        }
+      }
+
+      // Player physics
+      player.vy += player.gravity * dt;
+      player.y += player.vy * dt;
+
+      // Recover squash & stretch smoothly
+      player.squashX += (1 - player.squashX) * Math.min(1, dt * 14);
+      player.squashY += (1 - player.squashY) * Math.min(1, dt * 14);
+
+      if (player.y + player.h >= groundY) {
+        if (!player.grounded) {
+          player.squashX = 1.24;
+          player.squashY = 0.78;
+          spawnParticles(
+            player.x + player.w * 0.5,
+            groundY - 2,
+            6,
+            ['#ffffff', '#cbd5e1'],
+            25, 90, 2, 5, 200
+          );
+        }
+        player.y = groundY - player.h;
+        player.vy = 0;
+        player.grounded = true;
+        player.jumpsRemaining = 2;
+        player.rotation = 0;
+        player.runCycle += dt * (gameSpeed / 26);
+      } else {
+        player.grounded = false;
+        // Fun spin during double jump
+        if (player.jumpsRemaining === 0) {
+          player.rotation += dt * 10.5;
+        } else {
+          player.rotation = Math.max(-0.22, Math.min(0.28, player.vy * 0.00035));
+        }
+      }
+
+      // Spawn obstacles
+      spawnTimer += dt;
+      if (spawnTimer >= nextSpawnDelay) {
+        spawnTimer = 0;
+        spawnObstacle();
+      }
+
+      // Update obstacles & check collisions
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.x -= gameSpeed * dt;
+
+        if (obs.type === 'drone') {
+          obs.bobPhase += dt * 5;
+          obs.y += Math.sin(obs.bobPhase) * 35 * dt;
+        }
+
+        // Award bonus point popup for cleanly clearing an obstacle
+        if (!obs.passed && obs.x + obs.w < player.x) {
+          obs.passed = true;
+          score += 2;
+          scorePopups.push({
+            x: player.x + player.w * 0.5,
+            y: player.y - 8,
+            text: '+2',
+            life: 1
+          });
+        }
+
+        if (checkCollision(player, obs)) {
+          triggerGameOver();
+          return;
+        }
+
+        if (obs.x + obs.w < -60) {
+          obstacles.splice(i, 1);
+        }
+      }
+    }
+
+    /**
+     * Draw sky, sun, clouds, and parallax hills.
+     */
+    function drawBackground() {
+      // Vibrant gradient sky
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+      skyGrad.addColorStop(0, '#38bdf8');
+      skyGrad.addColorStop(0.55, '#bae6fd');
+      skyGrad.addColorStop(1, '#fef3c7');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Glowing sun
+      const sunX = width * 0.78;
+      const sunY = groundY * 0.28;
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 90);
+      sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+      sunGlow.addColorStop(0.45, 'rgba(253, 224, 71, 0.35)');
+      sunGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 90, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 32, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Clouds
+      for (const c of clouds) {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.scale(c.scale, c.scale);
+        ctx.fillStyle = `rgba(255, 255, 255, ${c.alpha})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.arc(24, -8, 26, 0, Math.PI * 2);
+        ctx.arc(50, 0, 20, 0, Math.PI * 2);
+        ctx.roundRect(-14, 0, 76, 22, 11);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Far hills
+      ctx.fillStyle = '#60a5fa';
+      for (const h of hillsFar) {
+        ctx.beginPath();
+        ctx.moveTo(h.x, groundY);
+        ctx.quadraticCurveTo(h.x + h.w * 0.5, groundY - h.h * 1.6, h.x + h.w, groundY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Near hills
+      ctx.fillStyle = '#34d399';
+      for (const h of hillsNear) {
+        ctx.beginPath();
+        ctx.moveTo(h.x, groundY);
+        ctx.quadraticCurveTo(h.x + h.w * 0.5, groundY - h.h * 1.5, h.x + h.w, groundY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Ground strip
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(0, groundY, width, 16);
+
+      ctx.fillStyle = '#047857';
+      ctx.fillRect(0, groundY + 16, width, height - groundY - 16);
+
+      // Scrolling ground pebbles / stripes
+      ctx.fillStyle = '#059669';
+      for (let x = -groundOffset; x < width + 48; x += 48) {
+        ctx.beginPath();
+        ctx.roundRect(x, groundY + 26, 22, 7, 4);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#34d399';
+      for (let x = -groundOffset * 1.25; x < width + 48; x += 48) {
+        ctx.fillRect(x, groundY + 3, 20, 4);
+      }
+    }
+
+    /**
+     * Draw the cute, energetic runner character.
+     */
+    function drawPlayer() {
+      // Soft ground shadow
+      const heightRatio = Math.max(0.25, 1 - (groundY - (player.y + player.h)) / 240);
+      ctx.fillStyle = `rgba(15, 23, 42, ${0.22 * heightRatio})`;
+      ctx.beginPath();
+      ctx.ellipse(
+        player.x + player.w * 0.5,
+        groundY + 4,
+        20 * heightRatio,
+        6 * heightRatio,
+        0, 0, Math.PI * 2
+      );
+      ctx.fill();
+
+      ctx.save();
+      const cx = player.x + player.w * 0.5;
+      const cy = player.y + player.h;
+      ctx.translate(cx, cy);
+      ctx.rotate(player.rotation);
+      ctx.scale(player.squashX, player.squashY);
+
+      // Animated little legs
+      const swing = player.grounded ? Math.sin(player.runCycle) * 10 : 6;
+      ctx.fillStyle = '#be123c';
+      ctx.beginPath();
+      ctx.roundRect(-12 + swing * 0.5, -12, 10, 14, 5);
+      ctx.roundRect(2 - swing * 0.5, -12, 10, 14, 5);
+      ctx.fill();
+
+      // Main rounded body
+      ctx.fillStyle = player.colorBody;
+      ctx.beginPath();
+      ctx.roundRect(-21, -46, 42, 38, 16);
+      ctx.fill();
+
+      // Belly highlight
+      ctx.fillStyle = '#ff8fab';
+      ctx.beginPath();
+      ctx.roundRect(-10, -28, 22, 16, 8);
+      ctx.fill();
+
+      // Cute scarf tail fluttering behind
+      ctx.fillStyle = player.colorAccent;
+      const wave = Math.sin(player.runCycle * 1.4) * 5;
+      ctx.beginPath();
+      ctx.moveTo(-16, -24);
+      ctx.quadraticCurveTo(-30, -22 + wave, -36, -15 + wave);
+      ctx.lineTo(-32, -8 + wave);
+      ctx.quadraticCurveTo(-24, -14 + wave, -16, -17);
+      ctx.closePath();
+      ctx.fill();
+
+      // Headband
+      ctx.fillStyle = player.colorAccent;
+      ctx.fillRect(-21, -38, 42, 6);
+
+      // Expressive eyes
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(4, -27, 6, 0, Math.PI * 2);
+      ctx.arc(16, -27, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(6, -27, 3, 0, Math.PI * 2);
+      ctx.arc(18, -27, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Happy tiny smile
+      ctx.strokeStyle = '#7f1d1d';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(11, -20, 4, 0.1 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    /**
+     * Draw incoming obstacles.
+     */
+    function drawObstacles() {
+      for (const obs of obstacles) {
+        if (obs.type === 'crystal') {
+          ctx.fillStyle = '#7c3aed';
+          ctx.beginPath();
+          ctx.moveTo(obs.x + obs.w * 0.5, obs.y);
+          ctx.lineTo(obs.x + obs.w, obs.y + obs.h);
+          ctx.lineTo(obs.x, obs.y + obs.h);
+          ctx.closePath();
+          ctx.fill();
+
+          // Highlight facet
+          ctx.fillStyle = '#a78bfa';
+          ctx.beginPath();
+          ctx.moveTo(obs.x + obs.w * 0.5, obs.y);
+          ctx.lineTo(obs.x + obs.w * 0.65, obs.y + obs.h);
+          ctx.lineTo(obs.x + obs.w * 0.25, obs.y + obs.h);
+          ctx.closePath();
+          ctx.fill();
+        } else if (obs.type === 'crate') {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+          ctx.fill();
+
+          ctx.strokeStyle = '#9a3412';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(obs.x + 6, obs.y + 6, obs.w - 12, obs.h - 12);
+
+          // Warning diagonal stripe
+          ctx.fillStyle = '#fed7aa';
+          ctx.beginPath();
+          ctx.roundRect(obs.x + obs.w * 0.35, obs.y + 10, obs.w * 0.3, obs.h - 20, 4);
+          ctx.fill();
+        } else if (obs.type === 'drone') {
+          // Floating robotic obstacle
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 12);
+          ctx.fill();
+
+          // Glowing visor
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.roundRect(obs.x + 6, obs.y + 9, 18, 9, 4);
+          ctx.fill();
+
+          // Top propeller
+          ctx.fillStyle = '#94a3b8';
+          const propW = 14 + Math.sin(obs.bobPhase * 6) * 8;
+          ctx.fillRect(obs.x + obs.w * 0.5 - propW, obs.y - 6, propW * 2, 4);
+        }
+      }
+    }
+
+    /**
+     * Draw particles and score popups.
+     */
+    function drawEffects() {
+      for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.font = '700 18px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      for (const sp of scorePopups) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sp.life);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(sp.text, sp.x + 1, sp.y + 1);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(sp.text, sp.x, sp.y);
+        ctx.restore();
+      }
+    }
+
+    /**
+     * Main render routine.
+     */
+    function draw() {
+      ctx.save();
+      if (shakeTime > 0) {
+        const dx = (Math.random() - 0.5) * 2 * shakeIntensity;
+        const dy = (Math.random() - 0.5) * 2 * shakeIntensity;
+        ctx.translate(dx, dy);
+      }
+
+      drawBackground();
+      drawObstacles();
+      drawPlayer();
+      drawEffects();
+
+      ctx.restore();
+    }
+
+    /**
+     * Game loop using requestAnimationFrame with clamped delta time.
+     */
+    function gameLoop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, Math.max(0.001, (timestamp - lastTime) / 1000));
+      lastTime = timestamp;
+
+      update(dt);
+      draw();
+
+      animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    // Event Listeners: Buttons
+    startBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startGame();
+    });
+
+    restartBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startGame();
+    });
+
+    // Event Listeners: Keyboard Controls
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        e.preventDefault();
+        if (gameState === STATE.START || gameState === STATE.GAMEOVER) {
+          startGame();
+        } else {
+          handleJump();
+        }
+      }
+    });
+
+    // Event Listeners: Pointer / Touch on Canvas
+    canvas.addEventListener('pointerdown', (e) => {
+      if (gameState === STATE.PLAYING) {
+        e.preventDefault();
+        handleJump();
+      }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // Initialize and start loop on window load
+    window.onload = function () {
+      resizeCanvas();
+      lastTime = performance.now();
+      animFrameId = requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
